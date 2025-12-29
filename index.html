@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buckshot Roulette Strategy</title>
+    <style>
+        :root {
+            --bg-color: #0f0f0f;
+            --term-green: #33ff33;
+            --term-red: #ff3333;
+            --term-amber: #ffcc00;
+            --panel-bg: #1a1a1a;
+            --border: 1px solid #444;
+            --font-main: 'Courier New', Courier, monospace;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: #ddd;
+            font-family: var(--font-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        h1 {
+            color: var(--term-red);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            border-bottom: 2px solid var(--term-red);
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 5px rgba(255, 50, 50, 0.5);
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            background: var(--panel-bg);
+            border: var(--border);
+            padding: 20px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+        }
+
+        .section {
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 1px dashed #444;
+        }
+
+        .section-title {
+            color: var(--term-amber);
+            font-weight: bold;
+            margin-bottom: 10px;
+            display: block;
+            text-transform: uppercase;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            justify-content: space-between;
+        }
+
+        .stat-box {
+            flex: 1;
+            min-width: 120px;
+            background: #000;
+            padding: 10px;
+            border: 1px solid #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .stat-box label {
+            font-size: 0.8rem;
+            color: #888;
+            margin-bottom: 5px;
+        }
+
+        .stat-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        button.adjust {
+            background: #333;
+            color: white;
+            border: none;
+            width: 30px;
+            height: 30px;
+            cursor: pointer;
+            font-weight: bold;
+            font-family: inherit;
+        }
+
+        button.adjust:hover { background: #555; }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            width: 40px;
+            text-align: center;
+        }
+
+        .inventory-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .item-btn {
+            background: #222;
+            border: 1px solid #444;
+            color: #aaa;
+            padding: 8px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.8rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        .item-btn:hover { border-color: #666; color: #fff; }
+        .item-btn.active { 
+            background: #2a3b4c; 
+            border-color: #4da6ff; 
+            color: #fff;
+            box-shadow: inset 0 0 10px rgba(77, 166, 255, 0.2);
+        }
+        
+        .item-count {
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-top: 5px;
+            color: #fff;
+        }
+
+        .action-btn {
+            background: var(--term-red);
+            color: black;
+            font-weight: bold;
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            font-family: inherit;
+            cursor: pointer;
+            width: 100%;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: background 0.2s;
+        }
+
+        .action-btn:hover {
+            background: #ff6666;
+            box-shadow: 0 0 15px rgba(255, 50, 50, 0.4);
+        }
+        
+        .action-btn:disabled {
+            background: #444;
+            color: #888;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        #output-panel {
+            margin-top: 20px;
+            padding: 15px;
+            background: #000;
+            border: 1px solid var(--term-green);
+            min-height: 100px;
+            display: none;
+        }
+
+        .result-line {
+            margin: 5px 0;
+            font-size: 1.1rem;
+        }
+        
+        .best-move {
+            color: var(--term-green);
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin: 10px 0;
+            padding: 10px;
+            border: 1px solid var(--term-green);
+            text-align: center;
+        }
+        
+        .score-info {
+            color: #888;
+            font-size: 0.9rem;
+            margin-top: 5px;
+        }
+
+        .loading {
+            color: var(--term-amber);
+            font-style: italic;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink { 50% { opacity: 0.5; } }
+
+        /* Mobile Adjustments */
+        @media (max-width: 600px) {
+            .input-group { flex-direction: column; gap: 10px; }
+            .stat-box { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Buckshot Strategy</h1>
+
+    <div class="container">
+        
+        <!-- Health & Shells -->
+        <div class="section">
+            <span class="section-title">Status</span>
+            <div class="input-group">
+                <div class="stat-box">
+                    <label>YOUR HP</label>
+                    <div class="stat-controls">
+                        <button class="adjust" onclick="adjust('p_hp', -1)">-</button>
+                        <span id="p_hp" class="stat-value">4</span>
+                        <button class="adjust" onclick="adjust('p_hp', 1)">+</button>
+                    </div>
+                </div>
+                <div class="stat-box">
+                    <label>DEALER HP</label>
+                    <div class="stat-controls">
+                        <button class="adjust" onclick="adjust('d_hp', -1)">-</button>
+                        <span id="d_hp" class="stat-value">4</span>
+                        <button class="adjust" onclick="adjust('d_hp', 1)">+</button>
+                    </div>
+                </div>
+                <div class="stat-box" style="border-color: var(--term-red);">
+                    <label style="color:var(--term-red)">LIVE SHELLS</label>
+                    <div class="stat-controls">
+                        <button class="adjust" onclick="adjust('live', -1)">-</button>
+                        <span id="live" class="stat-value" style="color:var(--term-red)">1</span>
+                        <button class="adjust" onclick="adjust('live', 1)">+</button>
+                    </div>
+                </div>
+                <div class="stat-box" style="border-color: #4da6ff;">
+                    <label style="color:#4da6ff">BLANK SHELLS</label>
+                    <div class="stat-controls">
+                        <button class="adjust" onclick="adjust('blank', -1)">-</button>
+                        <span id="blank" class="stat-value" style="color:#4da6ff">1</span>
+                        <button class="adjust" onclick="adjust('blank', 1)">+</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Player Inventory -->
+        <div class="section">
+            <span class="section-title">Your Inventory</span>
+            <div class="inventory-grid" id="p-inventory">
+                <!-- Items generated by JS -->
+            </div>
+        </div>
+
+        <!-- Dealer Inventory -->
+        <div class="section">
+            <span class="section-title">Dealer Inventory</span>
+            <div class="inventory-grid" id="d-inventory">
+                <!-- Items generated by JS -->
+            </div>
+        </div>
+        
+        <!-- Knowledge State -->
+        <div class="section">
+             <span class="section-title">Current Knowledge</span>
+             <div class="input-group">
+                 <div class="stat-box" style="flex-direction:row; justify-content: space-between; padding: 10px 20px;">
+                     <label>CURRENT SHELL IS:</label>
+                     <select id="known_shell" style="background: #222; color: white; border: 1px solid #444; padding: 5px;">
+                         <option value="unknown">Unknown</option>
+                         <option value="live">Known LIVE</option>
+                         <option value="blank">Known BLANK</option>
+                     </select>
+                 </div>
+             </div>
+        </div>
+
+        <button class="action-btn" onclick="calculateStrategy()">Calculate Best Move</button>
+
+        <div id="output-panel"></div>
+
+    </div>
+
+<script>
+    // --- Configuration & Global State ---
+    const ITEMS = ['beer', 'cigarette', 'handcuffs', 'saw', 'magnifier', 'inverter'];
+    const MAX_ITEMS = 8;
+    
+    let state = {
+        p_hp: 4,
+        d_hp: 4,
+        live: 1,
+        blank: 1,
+        p_items: {},
+        d_items: {}
+    };
+
+    // Initialize item counts to 0
+    ITEMS.forEach(item => {
+        state.p_items[item] = 0;
+        state.d_items[item] = 0;
+    });
+
+    // --- UI Logic ---
+
+    function initUI() {
+        renderInventory('p-inventory', 'p_items');
+        renderInventory('d-inventory', 'd_items');
+    }
+
+    function adjust(key, delta) {
+        if (state[key] + delta < 0) return;
+        state[key] += delta;
+        document.getElementById(key).innerText = state[key];
+    }
+
+    function renderInventory(containerId, stateKey) {
+        const container = document.getElementById(containerId);
+        container.innerHTML = '';
+        ITEMS.forEach(item => {
+            const btn = document.createElement('div');
+            btn.className = 'item-btn';
+            if (state[stateKey][item] > 0) btn.classList.add('active');
+            
+            btn.innerHTML = `
+                <span>${item.toUpperCase()}</span>
+                <span class="item-count">${state[stateKey][item]}</span>
+            `;
+            
+            // Left click to add, Right click to remove
+            btn.onclick = () => {
+                if(getTotalItems(stateKey) < MAX_ITEMS) {
+                    state[stateKey][item]++;
+                    renderInventory(containerId, stateKey);
+                }
+            };
+            btn.oncontextmenu = (e) => {
+                e.preventDefault();
+                if(state[stateKey][item] > 0) {
+                    state[stateKey][item]--;
+                    renderInventory(containerId, stateKey);
+                }
+            };
+
+            container.appendChild(btn);
+        });
+    }
+
+    function getTotalItems(stateKey) {
+        return Object.values(state[stateKey]).reduce((a, b) => a + b, 0);
+    }
+
+    // --- Core Logic (The Solver) ---
+
+    class GameState {
+        constructor(p_hp, d_hp, live, blank, p_items, d_items, turn, handcuff_active, saw_active, known_shell) {
+            this.p_hp = p_hp;
+            this.d_hp = d_hp;
+            this.live = live;
+            this.blank = blank;
+            // Arrays of strings for logic processing
+            this.p_items = [...p_items]; 
+            this.d_items = [...d_items];
+            this.turn = turn; // 'player' or 'dealer'
+            this.handcuff_active = handcuff_active;
+            this.saw_active = saw_active;
+            this.known_shell = known_shell; // 'live', 'blank', null
+        }
+
+        clone() {
+            return new GameState(
+                this.p_hp, this.d_hp, this.live, this.blank,
+                this.p_items, this.d_items, this.turn,
+                this.handcuff_active, this.saw_active, this.known_shell
+            );
+        }
+
+        getHash() {
+            // Simple string hash for memoization
+            return `${this.p_hp},${this.d_hp},${this.live},${this.blank},` + 
+                   `[${this.p_items.sort()}],[${this.d_items.sort()}],` + 
+                   `${this.turn},${this.handcuff_active},${this.saw_active},${this.known_shell}`;
+        }
+
+        isTerminal() {
+            return this.p_hp <= 0 || this.d_hp <= 0 || (this.live + this.blank === 0);
+        }
+    }
+
+    // Convert UI state (counts map) to Logic state (string array)
+    function mapItemsToArray(map) {
+        let arr = [];
+        for (let [item, count] of Object.entries(map)) {
+            for (let i = 0; i < count; i++) arr.push(item);
+        }
+        return arr;
+    }
+
+    function calculateStrategy() {
+        const btn = document.querySelector('.action-btn');
+        const output = document.getElementById('output-panel');
+        
+        btn.disabled = true;
+        output.style.display = 'block';
+        output.innerHTML = '<div class="loading">CALCULATING PROBABILITIES...</div>';
+
+        // Brief timeout to let UI update before heavy calculation
+        setTimeout(() => {
+            const knownVal = document.getElementById('known_shell').value;
+            const knownShell = knownVal === 'unknown' ? null : knownVal;
+
+            const rootState = new GameState(
+                state.p_hp, 
+                state.d_hp, 
+                state.live, 
+                state.blank, 
+                mapItemsToArray(state.p_items), 
+                mapItemsToArray(state.d_items),
+                'player', 
+                false, // handcuff active
+                false, // saw active
+                knownShell
+            );
+
+            memo = {};
+            const result = findBestMove(rootState);
+            
+            // Render Result
+            let html = '';
+            if (!result.move) {
+                html = '<div class="best-move">NO MOVES / GAME OVER</div>';
+            } else {
+                let actionText = result.move.type === 'use_item' 
+                    ? `USE: ${result.move.item.toUpperCase()}`
+                    : result.move.type.replace('_', ' ').toUpperCase();
+                
+                html = `<div class="result-line">OPTIMAL MOVE:</div>`;
+                html += `<div class="best-move">${actionText}</div>`;
+                html += `<div class="score-info">Expected Value Score: ${result.score.toFixed(2)}</div>`;
+                html += `<div class="score-info" style="font-size:0.8rem; margin-top:10px;">
+                    Logic: Evaluated ${Object.keys(memo).length} future states. Positive score favors player.
+                </div>`;
+            }
+            
+            output.innerHTML = html;
+            btn.disabled = false;
+        }, 100);
+    }
+
+    // --- Expectimax Engine ---
+
+    let memo = {};
+
+    function evaluate(s) {
+        if (s.p_hp <= 0) return -10000;
+        if (s.d_hp <= 0) return 10000;
+        
+        let score = (s.p_hp - s.d_hp) * 100;
+        score += s.p_items.length * 10;
+        score -= s.d_items.length * 10;
+        if (s.turn === 'player') score += 5;
+        
+        return score;
+    }
+
+    function getNextStates(s, action) {
+        let outcomes = [];
+        let total = s.live + s.blank;
+        
+        // Probabilities
+        let pLive = total > 0 ? s.live / total : 0;
+        let pBlank = total > 0 ? s.blank / total : 0;
+
+        if (s.known_shell === 'live') { pLive = 1.0; pBlank = 0.0; }
+        if (s.known_shell === 'blank') { pLive = 0.0; pBlank = 1.0; }
+
+        let dmg = s.saw_active ? 2 : 1;
+
+        // Turn Resolution Logic
+        const resolveTurn = (currentTurn, isTurnEnd, handcuffActive) => {
+            if (!isTurnEnd) return currentTurn;
+            if (handcuffActive) return currentTurn; // Skip opponent
+            return currentTurn === 'player' ? 'dealer' : 'player';
+        };
+
+        const resolveHandcuffs = (isTurnEnd, handcuffActive) => {
+            if (isTurnEnd && handcuffActive) return false; // Used up
+            return handcuffActive;
+        };
+
+        if (action.type === 'shoot_opponent') {
+            // Outcome A: Live
+            if (pLive > 0) {
+                let ns = s.clone();
+                ns.live--;
+                ns.saw_active = false;
+                ns.known_shell = null;
+                if (ns.turn === 'player') ns.d_hp -= dmg;
+                else ns.p_hp -= dmg;
+                
+                ns.turn = resolveTurn(s.turn, true, s.handcuff_active);
+                ns.handcuff_active = resolveHandcuffs(true, s.handcuff_active);
+                outcomes.push({ prob: pLive, state: ns });
+            }
+            // Outcome B: Blank
+            if (pBlank > 0) {
+                let ns = s.clone();
+                ns.blank--;
+                ns.saw_active = false;
+                ns.known_shell = null;
+                
+                ns.turn = resolveTurn(s.turn, true, s.handcuff_active);
+                ns.handcuff_active = resolveHandcuffs(true, s.handcuff_active);
+                outcomes.push({ prob: pBlank, state: ns });
+            }
+        } 
+        else if (action.type === 'shoot_self') {
+            // Outcome A: Live
+            if (pLive > 0) {
+                let ns = s.clone();
+                ns.live--;
+                ns.saw_active = false;
+                ns.known_shell = null;
+                if (ns.turn === 'player') ns.p_hp -= dmg;
+                else ns.d_hp -= dmg;
+                
+                // Turn ends
+                ns.turn = resolveTurn(s.turn, true, s.handcuff_active);
+                ns.handcuff_active = resolveHandcuffs(true, s.handcuff_active);
+                outcomes.push({ prob: pLive, state: ns });
+            }
+            // Outcome B: Blank
+            if (pBlank > 0) {
+                let ns = s.clone();
+                ns.blank--;
+                ns.saw_active = false;
+                ns.known_shell = null;
+                
+                // Turn CONTINUES
+                ns.turn = resolveTurn(s.turn, false, s.handcuff_active);
+                ns.handcuff_active = s.handcuff_active; // Not consumed
+                outcomes.push({ prob: pBlank, state: ns });
+            }
+        }
+        else if (action.type === 'use_item') {
+            let ns = s.clone();
+            // Consume item
+            if (ns.turn === 'player') {
+                const idx = ns.p_items.indexOf(action.item);
+                if (idx > -1) ns.p_items.splice(idx, 1);
+            } else {
+                const idx = ns.d_items.indexOf(action.item);
+                if (idx > -1) ns.d_items.splice(idx, 1);
+            }
+
+            if (action.item === 'beer') {
+                if (pLive > 0) {
+                    let lState = ns.clone();
+                    lState.live--;
+                    lState.known_shell = null;
+                    outcomes.push({ prob: pLive, state: lState });
+                }
+                if (pBlank > 0) {
+                    let bState = ns.clone();
+                    bState.blank--;
+                    bState.known_shell = null;
+                    outcomes.push({ prob: pBlank, state: bState });
+                }
+            }
+            else if (action.item === 'cigarette') {
+                if (ns.turn === 'player') ns.p_hp++;
+                else ns.d_hp++;
+                outcomes.push({ prob: 1.0, state: ns });
+            }
+            else if (action.item === 'handcuffs') {
+                ns.handcuff_active = true;
+                outcomes.push({ prob: 1.0, state: ns });
+            }
+            else if (action.item === 'saw') {
+                ns.saw_active = true;
+                outcomes.push({ prob: 1.0, state: ns });
+            }
+            else if (action.item === 'magnifier') {
+                // Branch into two realities
+                if (pLive > 0) {
+                    let lState = ns.clone();
+                    lState.known_shell = 'live';
+                    outcomes.push({ prob: pLive, state: lState });
+                }
+                if (pBlank > 0) {
+                    let bState = ns.clone();
+                    bState.known_shell = 'blank';
+                    outcomes.push({ prob: pBlank, state: bState });
+                }
+            }
+            else if (action.item === 'inverter') {
+                if (ns.known_shell === 'live') {
+                    ns.known_shell = 'blank';
+                    ns.live--; ns.blank++;
+                    outcomes.push({ prob: 1.0, state: ns });
+                } else if (ns.known_shell === 'blank') {
+                    ns.known_shell = 'live';
+                    ns.blank--; ns.live++;
+                    outcomes.push({ prob: 1.0, state: ns });
+                } else {
+                    // Probabilistic swap
+                    if (pLive > 0) {
+                        let lState = ns.clone();
+                        lState.live--; lState.blank++;
+                        lState.known_shell = 'blank';
+                        outcomes.push({ prob: pLive, state: lState });
+                    }
+                    if (pBlank > 0) {
+                        let bState = ns.clone();
+                        bState.blank--; bState.live++;
+                        bState.known_shell = 'live';
+                        outcomes.push({ prob: pBlank, state: bState });
+                    }
+                }
+            }
+        }
+
+        return outcomes;
+    }
+
+    function getValidMoves(s) {
+        if (s.live + s.blank === 0) return [];
+        let moves = [
+            { type: 'shoot_opponent' },
+            { type: 'shoot_self' }
+        ];
+
+        let currentItems = s.turn === 'player' ? s.p_items : s.d_items;
+        let uniqueItems = [...new Set(currentItems)];
+
+        uniqueItems.forEach(item => {
+            // Logic Constraints to prune bad branches
+            if (item === 'beer') moves.push({ type: 'use_item', item: 'beer' });
+            else if (item === 'cigarette') {
+                let hp = s.turn === 'player' ? s.p_hp : s.d_hp;
+                if (hp < 5) moves.push({ type: 'use_item', item: 'cigarette' });
+            }
+            else if (item === 'handcuffs') {
+                if (!s.handcuff_active) moves.push({ type: 'use_item', item: 'handcuffs' });
+            }
+            else if (item === 'saw') {
+                if (!s.saw_active) moves.push({ type: 'use_item', item: 'saw' });
+            }
+            else if (item === 'magnifier') {
+                if (!s.known_shell) moves.push({ type: 'use_item', item: 'magnifier' });
+            }
+            else if (item === 'inverter') {
+                moves.push({ type: 'use_item', item: 'inverter' });
+            }
+        });
+        return moves;
+    }
+
+    function expectimax(s, depth, isMax) {
+        const key = s.getHash() + `:${depth}:${isMax}`;
+        if (memo[key] !== undefined) return memo[key];
+
+        if (depth === 0 || s.isTerminal()) {
+            return evaluate(s);
+        }
+
+        let moves = getValidMoves(s);
+        if (moves.length === 0) return evaluate(s);
+
+        if (isMax) { // Player
+            let bestVal = -Infinity;
+            for (let move of moves) {
+                let outcomes = getNextStates(s, move);
+                let expVal = 0;
+                for (let out of outcomes) {
+                    let nextIsMax = out.state.turn === 'player';
+                    // Decrease depth only if turn changes or important state change
+                    // To keep it simple: decrease every step
+                    expVal += out.prob * expectimax(out.state, depth - 1, nextIsMax);
+                }
+                bestVal = Math.max(bestVal, expVal);
+            }
+            memo[key] = bestVal;
+            return bestVal;
+        } else { // Dealer (Minimizer)
+            let bestVal = Infinity;
+            for (let move of moves) {
+                let outcomes = getNextStates(s, move);
+                let expVal = 0;
+                for (let out of outcomes) {
+                    let nextIsMax = out.state.turn === 'player';
+                    expVal += out.prob * expectimax(out.state, depth - 1, nextIsMax);
+                }
+                bestVal = Math.min(bestVal, expVal);
+            }
+            memo[key] = bestVal;
+            return bestVal;
+        }
+    }
+
+    function findBestMove(rootState) {
+        let moves = getValidMoves(rootState);
+        let bestMove = null;
+        let bestScore = -Infinity;
+        // Depth setting: 5 is decent for JS. 
+        // If items > 4, maybe reduce to 4 to prevent lag.
+        let depth = (rootState.p_items.length + rootState.d_items.length > 5) ? 4 : 5;
+
+        for (let move of moves) {
+            let outcomes = getNextStates(rootState, move);
+            let score = 0;
+            for (let out of outcomes) {
+                let nextIsMax = out.state.turn === 'player';
+                score += out.prob * expectimax(out.state, depth - 1, nextIsMax);
+            }
+            
+            console.log(`Move: ${JSON.stringify(move)} Score: ${score}`);
+            if (score > bestScore) {
+                bestScore = score;
+                bestMove = move;
+            }
+        }
+        return { move: bestMove, score: bestScore };
+    }
+
+    // Initialize
+    initUI();
+
+</script>
+</body>
+</html>
